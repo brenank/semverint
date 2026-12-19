@@ -2,6 +2,47 @@
   "name": "semverint",
   "entries": [
     {
+      "date": "Sat, 19 Dec 2026 19:18:22 GMT",
+      "version": "3.0.0",
+      "tag": "semverint_v3.0.0",
+      "comments": {
+        "major": [
+          {
+            "author": "brenankly@gmail.com",
+            "package": "semverint",
+            "commit": "93f0974209653c085fdb76e4d512031dd1df41e9",
+            "comment": "Encode prerelease identifier types, lengths, and boundaries in ASCII order; preserve exact decimal values and enforce maxSemverInt on every result. Recompute stored integers from their original SemVer values before comparing them with v3 results. Digit budgets must be nonnegative safe integers with a positive total output width; maxSemverInt must be a nonnegative bigint."
+          }
+        ],
+        "none": [
+          {
+            "author": "brenankly@gmail.com",
+            "package": "semverint",
+            "commit": "bb4c44c89f363305baa95e9de8aaf3c8e783f0d7",
+            "comment": "test: cover runtime compatibility and CPU/memory budgets"
+          },
+          {
+            "author": "brenankly@gmail.com",
+            "package": "semverint",
+            "commit": "42058267f0255ceca13d08145f2f74a630cb80d3",
+            "comment": "Use npm trusted publishing for releases and validate package contents on pull requests."
+          },
+          {
+            "author": "brenankly@gmail.com",
+            "package": "semverint",
+            "commit": "85edf7db87594961570a86eafc5532348bdf4e52",
+            "comment": "test: clarify conversion expectations and precedence checks"
+          },
+          {
+            "author": "brenankly@gmail.com",
+            "package": "semverint",
+            "commit": "c21e403aab493923fc4a7c22a297429e0caf6133",
+            "comment": "test: characterize prerelease encoding and conversion limits"
+          }
+        ]
+      }
+    },
+    {
       "date": "Thu, 15 Jan 2026 04:59:46 GMT",
       "version": "2.0.2",
       "tag": "semverint_v2.0.2",
