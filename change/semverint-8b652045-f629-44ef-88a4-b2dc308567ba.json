@@ -1,0 +1,7 @@
+{
+  "packageName": "semverint",
+  "type": "none",
+  "comment": "Generate GitHub release notes from Beachball changes and clarify the v3 migration.",
+  "email": "brenankly@gmail.com",
+  "dependentChangeType": "none"
+}

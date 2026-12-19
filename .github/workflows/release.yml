@@ -45,6 +45,9 @@ jobs:
         if: steps.bump.outputs.bumped == 'true'
         run: |
           mkdir release
+          node_modules/.bin/prettier --write CHANGELOG.md CHANGELOG.json
+          version=$(node -p 'require("./package.json").version')
+          node scripts/format-release-notes.mjs "$version" > release/notes.md
           git diff HEAD -- package.json package-lock.json CHANGELOG.md CHANGELOG.json change/ > release/version.patch
           npm run build
           npm test -- --run
@@ -84,6 +87,7 @@ jobs:
       - name: Prepare release commit and tag
         shell: bash
         run: |
+          [[ -s release/notes.md ]]
           git apply --index --include=package.json --include=package-lock.json \
             --include=CHANGELOG.md --include=CHANGELOG.json --include='change/*' release/version.patch
           version=$(jq -er '.version' package.json)
@@ -97,12 +101,13 @@ jobs:
           git commit -m "applying package updates"
           git tag -a "semverint_v$version" -m "semverint_v$version"
           echo "RELEASE_TAG=semverint_v$version" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=v$version" >> "$GITHUB_ENV"
 
       - name: Get GitHub App access token
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ secrets.ACTION_TOKEN_APP_ID }}
+          client-id: ${{ secrets.ACTION_TOKEN_APP_ID }}
           private-key: ${{ secrets.ACTION_TOKEN_APP_PRIVATE_KEY }}
           permission-contents: write
 
@@ -122,3 +127,8 @@ jobs:
           export AUTH_HEADER="AUTHORIZATION: basic $auth"
           git --config-env=http.https://github.com/.extraheader=AUTH_HEADER \
             push --atomic origin HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TITLE" --notes-file release/notes.md
