@@ -1,0 +1,7 @@
+{
+  "packageName": "semverint",
+  "type": "none",
+  "comment": "Use npm trusted publishing for releases and validate package contents on pull requests.",
+  "email": "brenankly@gmail.com",
+  "dependentChangeType": "none"
+}

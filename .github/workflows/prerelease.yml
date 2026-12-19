@@ -1,4 +1,4 @@
-name: Prerelease
+name: Package Validation
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -6,20 +6,22 @@ on:
   pull_request:
 
 jobs:
-  publish_prerelease:
+  validate_package:
+    # The main ruleset requires this exact check name.
     name: Publish Prerelease
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false
     permissions:
-      actions: read
-      contents: write
-      packages: write
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: 'npm'
@@ -33,10 +35,5 @@ jobs:
       - name: Verify Change File Exists
         run: npm run checkchange
 
-      - name: Publish Prerelease
-        run: |
-          COMMIT_SHA=${{ github.event.pull_request.head.sha }}
-          COMMIT_SHA_SHORT=$(git rev-parse --short "$COMMIT_SHA")
-          npm run release -- --token "$NODE_AUTH_TOKEN" --no-push --prerelease-prefix $COMMIT_SHA_SHORT --tag prerelease
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Verify Package Contents
+        run: npm pack --dry-run
