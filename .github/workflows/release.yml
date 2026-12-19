@@ -7,45 +7,118 @@ on:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
+permissions:
+  contents: read
+
 jobs:
-  release:
-    name: Release
+  prepare:
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-      packages: write
+    outputs:
+      bumped: ${{ steps.bump.outputs.bumped }}
     steps:
-      - name: Get GitHub App Access Token
-        id: get_workflow_token
-        uses: peter-murray/workflow-application-token-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          application_id: ${{ secrets.ACTION_TOKEN_APP_ID }}
-          application_private_key: ${{ secrets.ACTION_TOKEN_APP_PRIVATE_KEY }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          token: ${{ steps.get_workflow_token.outputs.token }}
+          node-version: '24'
+          cache: npm
 
-      - name: Set Git Credentials
+      - run: npm ci
+
+      - name: Bump version
+        id: bump
         run: |
-          git config user.name "Github Actions"
-          git config user.email "<>"
+          if ! compgen -G 'change/*.json' > /dev/null; then
+            exit 0
+          fi
+          previous=$(node -p 'require("./package.json").version')
+          node_modules/.bin/beachball bump --no-fetch --yes
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$version" != "$previous" ]]; then
+            echo "bumped=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Build, test and pack
+        if: steps.bump.outputs.bumped == 'true'
+        run: |
+          mkdir release
+          git diff HEAD -- package.json package-lock.json CHANGELOG.md CHANGELOG.json change/ > release/version.patch
+          npm run build
+          npm test -- --run
+          archive=$(npm pack --ignore-scripts --silent)
+          mv "$archive" release/package.tgz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.bump.outputs.bumped == 'true'
         with:
-          node-version-file: .nvmrc
-          cache: 'npm'
+          name: release
+          path: release/
+          if-no-files-found: error
 
-      - name: Install Dependencies
-        run: npm ci
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.bumped == 'true'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Build
-        run: npm run build
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
 
-      - name: Publish Release
-        run: npm run release -- --token "$NODE_AUTH_TOKEN"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Prepare release commit and tag
+        shell: bash
+        run: |
+          git apply --index --include=package.json --include=package-lock.json \
+            --include=CHANGELOG.md --include=CHANGELOG.json --include='change/*' release/version.patch
+          version=$(jq -er '.version' package.json)
+          number='(0|[1-9][0-9]*)'
+          [[ "$version" =~ ^$number\.$number\.$number$ ]]
+          tar -xOzf release/package.tgz package/package.json |
+            jq -e --arg version "$version" '.name == "semverint" and .version == $version'
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "applying package updates"
+          git tag -a "semverint_v$version" -m "semverint_v$version"
+          echo "RELEASE_TAG=semverint_v$version" >> "$GITHUB_ENV"
+
+      - name: Get GitHub App access token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.ACTION_TOKEN_APP_ID }}
+          private-key: ${{ secrets.ACTION_TOKEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Publish from current main
+        shell: bash
+        run: |
+          main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          [[ "$main" == "$GITHUB_SHA" ]]
+          npm publish ./release/package.tgz --ignore-scripts
+
+      - name: Push release commit and tag
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export AUTH_HEADER="AUTHORIZATION: basic $auth"
+          git --config-env=http.https://github.com/.extraheader=AUTH_HEADER \
+            push --atomic origin HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"
