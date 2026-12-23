@@ -33,7 +33,19 @@ jobs:
         run: npm run build
 
       - name: Verify Change File Exists
-        run: npm run checkchange
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BOT_UPDATE:
+            ${{ github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name ==
+            github.repository }}
+        run: |
+          # Tooling updates do not ship in the npm package.
+          if [[ "$BOT_UPDATE" == true ]] &&
+             git diff --quiet "$BASE_SHA" HEAD -- . ':!package.json' ':!package-lock.json' ':!.github/workflows/*' &&
+             diff -q <(git show "$BASE_SHA:package.json" | jq -S 'del(.devDependencies)') <(jq -S 'del(.devDependencies)' package.json); then
+            exit 0
+          fi
+          npm run checkchange
 
       - name: Verify Package Contents
         run: npm pack --dry-run

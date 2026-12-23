@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Group npm dependency updates for manual review and handle Dependabot tooling changes in CI.",
+  "packageName": "semverint",
+  "email": "brenankly@gmail.com",
+  "dependentChangeType": "none"
+}
