@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Remove the invalid npm version that blocks Dependabot updates.",
+  "packageName": "semverint",
+  "email": "brenankly@gmail.com",
+  "dependentChangeType": "none"
+}
