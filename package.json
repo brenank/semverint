@@ -68,7 +68,7 @@
     "prettier": "3.8.0",
     "semver": "7.7.3",
     "tsconfig-to-dual-package": "^1.2.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.0.17"
   }
 }
